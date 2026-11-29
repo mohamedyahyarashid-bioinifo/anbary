@@ -1,0 +1,1973 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#166534">
+<title>عنبر ANBAR | منصة إدارة مزارع الدواجن</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+:root {
+  --primary: #166534; --primary-light: #22c55e; --primary-dark: #14532d;
+  --danger: #dc2626; --warning: #f59e0b; --info: #2563eb; --success: #16a34a;
+  --bg: #f8fafc; --card: #fff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+  --shadow-lg: 0 10px 25px rgba(0,0,0,0.1);
+  --sidebar-width: 240px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+/* ============ Login ============ */
+.login-screen { min-height: 100vh; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 20px; color: white; }
+.login-logo { width: 100px; height: 100px; background: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: var(--shadow-lg); }
+.login-logo svg { width: 60px; height: 60px; color: var(--primary); }
+.login-title { font-size: 36px; font-weight: 700; margin-bottom: 6px; }
+.login-subtitle { font-size: 15px; opacity: 0.9; margin-bottom: 30px; text-align: center; }
+.login-box { background: white; color: var(--text); padding: 28px; border-radius: 16px; width: 100%; max-width: 400px; box-shadow: var(--shadow-lg); }
+.login-box h2 { margin-bottom: 16px; color: var(--primary); }
+
+/* ============ Layout ============ */
+.app-layout { display: none; min-height: 100vh; }
+.app-layout.active { display: flex; }
+
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-width); background: white; border-left: 1px solid var(--border);
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 50;
+  display: flex; flex-direction: column; box-shadow: var(--shadow);
+  transition: transform 0.3s;
+}
+.sidebar-header { padding: 18px 16px; border-bottom: 1px solid var(--border); background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: white; }
+.sidebar-brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; }
+.sidebar-brand svg { width: 28px; height: 28px; }
+.sidebar-org { font-size: 11px; opacity: 0.85; margin-top: 4px; }
+.sidebar-nav { flex: 1; padding: 12px 8px; overflow-y: auto; }
+.sidebar-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  border-radius: 8px; cursor: pointer; color: var(--text); font-size: 14px;
+  font-weight: 500; margin-bottom: 2px; transition: all 0.15s; border: none; background: none; width: 100%; text-align: right; font-family: inherit;
+}
+.sidebar-item:hover { background: #f1f5f9; }
+.sidebar-item.active { background: var(--primary); color: white; }
+.sidebar-item svg { width: 20px; height: 20px; flex-shrink: 0; }
+.sidebar-footer { padding: 12px; border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); text-align: center; }
+
+/* Main Content */
+.main-content { flex: 1; margin-right: var(--sidebar-width); min-height: 100vh; }
+.top-bar {
+  background: white; border-bottom: 1px solid var(--border); padding: 12px 20px;
+  display: flex; justify-content: space-between; align-items: center;
+  position: sticky; top: 0; z-index: 40; box-shadow: var(--shadow);
+}
+.top-bar-title { font-size: 18px; font-weight: 700; }
+.top-bar-user { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.user-avatar {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--primary);
+  color: white; display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 14px;
+}
+.menu-toggle { display: none; background: none; border: none; cursor: pointer; padding: 6px; }
+.menu-toggle svg { width: 24px; height: 24px; }
+
+.page { display: none; padding: 20px; animation: fadeIn 0.3s; }
+.page.active { display: block; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+/* ============ Components ============ */
+.card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+.card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+/* Stats Grid */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat-card {
+  background: var(--card); border-radius: 12px; padding: 16px;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+  position: relative; overflow: hidden;
+}
+.stat-card::before {
+  content: ''; position: absolute; top: 0; right: 0; width: 4px; height: 100%;
+  background: var(--primary);
+}
+.stat-card.warning::before { background: var(--warning); }
+.stat-card.danger::before { background: var(--danger); }
+.stat-card.info::before { background: var(--info); }
+.stat-icon { font-size: 24px; margin-bottom: 6px; }
+.stat-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.stat-value { font-size: 24px; font-weight: 700; color: var(--primary); }
+.stat-value.danger { color: var(--danger); }
+.stat-value.warning { color: var(--warning); }
+.stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+/* Buttons */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 16px; border-radius: 8px; border: none; font-size: 14px;
+  font-weight: 600; cursor: pointer; font-family: inherit; transition: all 0.2s;
+}
+.btn-primary { background: var(--primary); color: white; }
+.btn-primary:hover { background: var(--primary-dark); }
+.btn-secondary { background: var(--border); color: var(--text); }
+.btn-secondary:hover { background: #cbd5e1; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-warning { background: var(--warning); color: white; }
+.btn-info { background: var(--info); color: white; }
+.btn-sm { padding: 7px 12px; font-size: 13px; }
+.btn-icon {
+  width: 36px; height: 36px; border-radius: 8px; background: var(--primary);
+  color: white; display: inline-flex; align-items: center; justify-content: center;
+  border: none; cursor: pointer;
+}
+.btn-icon:hover { background: var(--primary-dark); }
+.btn-icon svg { width: 18px; height: 18px; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Forms */
+.form-group { margin-bottom: 12px; }
+.form-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: var(--text); }
+.form-input, .form-select, .form-textarea {
+  width: 100%; padding: 10px 12px; border: 1.5px solid var(--border);
+  border-radius: 8px; font-size: 14px; font-family: inherit; background: white;
+  transition: border 0.2s;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: var(--primary); }
+.form-textarea { resize: vertical; min-height: 60px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+/* Lists */
+.list-item {
+  background: white; border-radius: 10px; padding: 14px; margin-bottom: 8px;
+  box-shadow: var(--shadow); border: 1px solid var(--border);
+  cursor: pointer; transition: all 0.15s;
+}
+.list-item:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+.list-item:active { transform: scale(0.99); }
+.list-item-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 4px; }
+.list-item-title { font-size: 15px; font-weight: 700; }
+.list-item-sub { font-size: 12px; color: var(--muted); }
+
+/* Badges */
+.badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; }
+.badge-success { background: #dcfce7; color: var(--primary); }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-danger { background: #fee2e2; color: var(--danger); }
+.badge-info { background: #dbeafe; color: var(--info); }
+.badge-neutral { background: var(--border); color: var(--muted); }
+
+/* Modal */
+.modal-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 200; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-overlay.active { display: flex; }
+.modal {
+  background: white; width: 100%; max-width: 560px; max-height: 90vh;
+  border-radius: 16px; padding: 20px; overflow-y: auto;
+  animation: slideUp 0.3s;
+}
+@keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.modal-title { font-size: 18px; font-weight: 700; }
+.modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: var(--muted); width: 32px; height: 32px; border-radius: 50%; }
+.modal-close:hover { background: var(--border); }
+
+/* Toast */
+.toast {
+  position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+  background: var(--text); color: white; padding: 12px 20px; border-radius: 10px;
+  font-size: 14px; z-index: 300; opacity: 0; transition: opacity 0.3s;
+  max-width: 90%; text-align: center; box-shadow: var(--shadow-lg);
+}
+.toast.show { opacity: 1; }
+.toast.success { background: var(--primary); }
+.toast.error { background: var(--danger); }
+.toast.warning { background: var(--warning); }
+
+/* Alerts */
+.alert { padding: 12px 14px; border-radius: 10px; font-size: 13px; margin-bottom: 8px; border-right: 4px solid; display: flex; align-items: flex-start; gap: 8px; }
+.alert-icon { font-size: 18px; flex-shrink: 0; }
+.alert.warning { background: #fef3c7; border-color: var(--warning); color: #92400e; }
+.alert.info { background: #dbeafe; border-color: var(--info); color: #1e40af; }
+.alert.danger { background: #fee2e2; border-color: var(--danger); color: #991b1b; }
+.alert.success { background: #dcfce7; border-color: var(--success); color: #14532d; }
+
+/* Info Row */
+.info-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px dashed var(--border); font-size: 13px; }
+.info-row:last-child { border-bottom: none; }
+.info-row .label { color: var(--muted); }
+.info-row .value { font-weight: 600; }
+
+/* Section */
+.section-title { font-size: 12px; font-weight: 700; color: var(--muted); margin: 16px 0 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+/* Quick Actions */
+.quick-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 16px; }
+.quick-action {
+  background: white; border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px 10px; text-align: center; cursor: pointer; transition: all 0.2s;
+  box-shadow: var(--shadow);
+}
+.quick-action:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); border-color: var(--primary); }
+.quick-action:active { transform: scale(0.97); }
+.quick-action svg { width: 28px; height: 28px; color: var(--primary); margin-bottom: 6px; }
+.quick-action span { font-size: 12px; font-weight: 600; display: block; }
+
+/* Tabs */
+.tabs { display: flex; background: white; border-radius: 10px; padding: 4px; margin-bottom: 14px; box-shadow: var(--shadow); border: 1px solid var(--border); overflow-x: auto; }
+.tab { flex: 1; padding: 9px 12px; text-align: center; border-radius: 7px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); border: none; background: none; font-family: inherit; white-space: nowrap; min-width: fit-content; }
+.tab.active { background: var(--primary); color: white; }
+
+/* Tables */
+.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data-table th, .data-table td { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+.data-table th { background: #f1f5f9; font-weight: 700; font-size: 12px; color: var(--muted); }
+.data-table tr:hover { background: #f8fafc; }
+
+/* Empty State */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--muted); }
+.empty-state svg { width: 60px; height: 60px; margin-bottom: 12px; opacity: 0.4; }
+.empty-state h3 { font-size: 16px; margin-bottom: 6px; color: var(--text); }
+.empty-state p { font-size: 13px; }
+
+/* Progress */
+.progress-bar { width: 100%; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; margin: 6px 0; }
+.progress-fill { height: 100%; background: var(--primary); transition: width 0.3s; }
+
+/* Chart */
+.chart-container { background: white; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+.chart-title { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+
+/* Cycle Status */
+.cycle-status-bar { background: linear-gradient(135deg, var(--primary), var(--primary-light)); color: white; padding: 16px; border-radius: 12px; margin-bottom: 12px; }
+.cycle-status-bar h2 { font-size: 17px; margin-bottom: 4px; }
+.cycle-status-bar .meta { font-size: 12px; opacity: 0.9; }
+
+/* Scroll */
+.scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+/* Hidden */
+.hidden { display: none !important; }
+
+/* Number input */
+input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; }
+
+/* Connection Status */
+.conn-status { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; padding: 3px 8px; border-radius: 10px; background: rgba(255,255,255,0.2); }
+.conn-dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; animation: pulse 2s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+/* ============ Responsive ============ */
+@media (max-width: 768px) {
+  .sidebar { transform: translateX(100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main-content { margin-right: 0; }
+  .menu-toggle { display: block; }
+  .page { padding: 14px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .form-row, .form-row-3 { grid-template-columns: 1fr; }
+  .quick-actions { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Overlay for mobile sidebar */
+.sidebar-overlay {
+  display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+  z-index: 40;
+}
+.sidebar-overlay.active { display: block; }
+</style>
+</head>
+<body>
+
+<!-- ============ Login Screen ============ -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-logo">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8 2 5 5 5 9c0 2 1 3 2 4v7c0 1 1 2 2 2h6c1 0 2-1 2-2v-7c1-1 2-2 2-4 0-4-3-7-7-7z"/></svg>
+  </div>
+  <h1 class="login-title">عنبر</h1>
+  <p class="login-subtitle">من أول كتكوت لحد حساب المكسب<br>منصة إدارة مزارع الدواجن</p>
+  <div class="login-box">
+    <h2>تسجيل الدخول</h2>
+    <div class="form-group">
+      <label class="form-label">البريد الإلكتروني</label>
+      <input type="email" id="email" class="form-input" placeholder="example@mail.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">كلمة المرور</label>
+      <input type="password" id="password" class="form-input" placeholder="••••••••">
+    </div>
+    <button class="btn btn-primary" onclick="handleLogin()" style="width:100%;">دخول آمن</button>
+    <p style="font-size:11px; color:var(--muted); margin-top:12px; text-align:center;">
+      الإصدار 3.0 · البيانات معزولة بـ RLS
+    </p>
+  </div>
+</div>
+
+<!-- ============ Main App ============ -->
+<div id="appLayout" class="app-layout">
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="sidebar-brand">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8 2 5 5 5 9c0 2 1 3 2 4v7c0 1 1 2 2 2h6c1 0 2-1 2-2v-7c1-1 2-2 2-4 0-4-3-7-7-7z"/></svg>
+        عنبر
+      </div>
+      <div class="sidebar-org" id="sidebarOrg">—</div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="sidebar-item active" onclick="showPage('dashboard', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 13h8V3H3v10zm0 8h8v-6H3v6zm10 0h8V11h-8v10zm0-18v6h8V3h-8z"/></svg>
+        لوحة التحكم
+      </button>
+      <button class="sidebar-item" onclick="showPage('farms', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></svg>
+        المزارع والعنابر
+      </button>
+      <button class="sidebar-item" onclick="showPage('cycles', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"/></svg>
+        دورات التربية
+      </button>
+      <button class="sidebar-item" onclick="showPage('vaccinations', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 2v2.07c-.7.11-1.36.34-1.97.66L7.66 3.36 6.24 4.78l1.37 1.37c-.45.6-.8 1.28-1.03 2H5v2h1.95c-.06.41-.1.83-.1 1.26 0 .43.04.85.1 1.26H5v2h1.95c.46 1.52 1.35 2.83 2.54 3.8l-1.37 1.37 1.42 1.42 1.37-1.37c.61.32 1.27.55 1.97.66V22h2v-2.07c.7-.11 1.36-.34 1.97-.66l1.37 1.37 1.42-1.42-1.37-1.37c.45-.6.8-1.28 1.03-2H19v-2h-1.95c.06-.41.1-.83.1-1.26 0-.43-.04-.85-.1-1.26H19V9h-1.95c-.46-1.52-1.35-2.83-2.54-3.8l1.37-1.37-1.42-1.42-1.37 1.37c-.61-.32-1.27-.55-1.97-.66V2h-2zM12 8c2.21 0 4 1.79 4 4s-1.79 4-4 4-4-1.79-4-4 1.79-4 4-4z"/></svg>
+        التطعيمات
+      </button>
+      <button class="sidebar-item" onclick="showPage('reports', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+        التقارير
+      </button>
+      <button class="sidebar-item" onclick="showPage('audit', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z"/></svg>
+        سجل العمليات
+      </button>
+      <button class="sidebar-item" onclick="showPage('settings', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94 0 .31.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+        الإعدادات
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="conn-status"><span class="conn-dot"></span> متصل</div>
+      <div style="margin-top:6px;">عنبر v3.0</div>
+    </div>
+  </aside>
+
+  <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <div class="top-bar">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button class="menu-toggle" onclick="toggleSidebar()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+        </button>
+        <div class="top-bar-title" id="pageTitle">لوحة التحكم</div>
+      </div>
+      <div class="top-bar-user">
+        <div>
+          <div style="font-weight:600;" id="headerUser">—</div>
+          <div style="font-size:11px; color:var(--muted);" id="headerRole">—</div>
+        </div>
+        <div class="user-avatar" id="userAvatar">—</div>
+      </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div id="page-dashboard" class="page active">
+      <div class="stats-grid">
+        <div class="stat-card info">
+          <div class="stat-icon">🐔</div>
+          <div class="stat-label">الدورات النشطة</div>
+          <div class="stat-value" id="stat-cycles">0</div>
+          <div class="stat-sub" id="stat-birds">0 طائر</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">🏢</div>
+          <div class="stat-label">المزارع / العنابر</div>
+          <div class="stat-value" id="stat-farms">0</div>
+          <div class="stat-sub" id="stat-houses">0 عنبر</div>
+        </div>
+        <div class="stat-card warning">
+          <div class="stat-icon">🌾</div>
+          <div class="stat-label">مخزون العلف (كجم)</div>
+          <div class="stat-value" id="stat-feed">0</div>
+          <div class="stat-sub" id="stat-feed-value">0 ج.م</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon">💰</div>
+          <div class="stat-label">الربح (دورات منتهية)</div>
+          <div class="stat-value" id="stat-profit">0</div>
+          <div class="stat-sub" id="stat-profit-count">0 دورة</div>
+        </div>
+      </div>
+
+      <div class="section-title">إجراءات سريعة</div>
+      <div class="quick-actions">
+        <div class="quick-action" onclick="openLogModal()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z"/></svg>
+          <span>تسجيل يومي</span>
+        </div>
+        <div class="quick-action" onclick="openFeedModal()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 18c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49c.08-.14.12-.31.12-.48 0-.55-.45-1-1-1H5.21l-.94-2H1z"/></svg>
+          <span>شراء علف</span>
+        </div>
+        <div class="quick-action" onclick="openWeighModal()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3c-1.27 0-2.41.66-3.08 1.66L2 8v2h1v10c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V10h1V8l-6.92-3.34C14.41 3.66 13.27 3 12 3z"/></svg>
+          <span>وزن عينة</span>
+        </div>
+        <div class="quick-action" onclick="openVaccineModal()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 2v2.07c-.7.11-1.36.34-1.97.66L7.66 3.36 6.24 4.78l1.37 1.37c-.45.6-.8 1.28-1.03 2H5v2h1.95c-.06.41-.1.83-.1 1.26 0 .43.04.85.1 1.26H5v2h1.95c.46 1.52 1.35 2.83 2.54 3.8l-1.37 1.37 1.42 1.42 1.37-1.37c.61.32 1.27.55 1.97.66V22h2v-2.07c.7-.11 1.36-.34 1.97-.66l1.37 1.37 1.42-1.42-1.37-1.37c.45-.6.8-1.28 1.03-2H19v-2h-1.95c.06-.41.1-.83.1-1.26 0-.43-.04-.85-.1-1.26H19V9h-1.95c-.46-1.52-1.35-2.83-2.54-3.8l1.37-1.37-1.42-1.42-1.37 1.37c-.61-.32-1.27-.55-1.97-.66V2h-2z"/></svg>
+          <span>تطعيم</span>
+        </div>
+        <div class="quick-action" onclick="openSaleModal()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+          <span>بيع</span>
+        </div>
+        <div class="quick-action" onclick="openExpenseModal()">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.8 10.9c-2.27-.59-3-1.2-3-2.15 0-1.09 1.01-1.85 2.7-1.85 1.78 0 2.44.85 2.5 2.1h2.21c-.07-1.72-1.12-3.3-3.21-3.81V3h-3v2.16c-1.94.42-3.5 1.68-3.5 3.61 0 2.31 1.91 3.46 4.7 4.13 2.5.6 3 1.48 3 2.41 0 .69-.49 1.79-2.7 1.79-2.06 0-2.87-.92-2.98-2.1h-2.2c.12 2.19 1.76 3.42 3.68 3.83V21h3v-2.15c1.95-.37 3.5-1.5 3.5-3.55 0-2.84-2.43-3.81-4.7-4.4z"/></svg>
+          <span>مصروف</span>
+        </div>
+      </div>
+
+      <div class="section-title">منحنى النمو (آخر دورة نشطة)</div>
+      <div class="chart-container">
+        <canvas id="growthChart" height="200"></canvas>
+      </div>
+
+      <div class="section-title">الدورات النشطة</div>
+      <div id="activeCyclesList"></div>
+
+      <div class="section-title">التنبيهات</div>
+      <div id="alertsList"></div>
+    </div>
+
+    <!-- Farms -->
+    <div id="page-farms" class="page">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h2>المزارع والعنابر</h2>
+        <button class="btn btn-primary" onclick="openFarmModal()">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          إضافة مزرعة
+        </button>
+      </div>
+      <div id="farmsList"></div>
+    </div>
+
+    <!-- Cycles -->
+    <div id="page-cycles" class="page">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h2>دورات التربية</h2>
+        <button class="btn btn-primary" onclick="openCycleModal()">+ دورة جديدة</button>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchCycleTab('active', this)">نشطة</button>
+        <button class="tab" onclick="switchCycleTab('ended', this)">منتهية</button>
+        <button class="tab" onclick="switchCycleTab('all', this)">الكل</button>
+      </div>
+      <div id="cyclesList"></div>
+    </div>
+
+    <!-- Vaccinations -->
+    <div id="page-vaccinations" class="page">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h2>التطعيمات والتحصينات</h2>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-secondary btn-sm" onclick="openVaccineProductModal()">+ لقاح جديد</button>
+          <button class="btn btn-primary btn-sm" onclick="openVaccineModal()">+ تسجيل تطعيم</button>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchVaccTab('records', this)">سجل التطعيمات</button>
+        <button class="tab" onclick="switchVaccTab('products', this)">اللقاحات المتاحة</button>
+      </div>
+      <div id="vaccContent"></div>
+    </div>
+
+    <!-- Reports -->
+    <div id="page-reports" class="page">
+      <h2 style="margin-bottom:16px;">التقارير والتحليلات</h2>
+      <div class="tabs">
+        <button class="tab active" onclick="switchReportTab('summary', this)">ملخص الدورات</button>
+        <button class="tab" onclick="switchReportTab('compare', this)">مقارنة (CYC-6)</button>
+        <button class="tab" onclick="switchReportTab('feed', this)">العلف</button>
+        <button class="tab" onclick="switchReportTab('export', this)">التصدير</button>
+      </div>
+      <div id="reportsContent"></div>
+    </div>
+
+    <!-- Audit -->
+    <div id="page-audit" class="page">
+      <h2 style="margin-bottom:16px;">سجل العمليات والتدقيق</h2>
+      <div class="card">
+        <div class="card-title">آخر 50 عملية في النظام</div>
+        <div id="auditLogList"></div>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div id="page-settings" class="page">
+      <h2 style="margin-bottom:16px;">الإعدادات</h2>
+      <div class="card">
+        <div class="card-title">معلومات الحساب</div>
+        <div class="info-row"><span class="label">المؤسسة</span><span class="value" id="set-org">—</span></div>
+        <div class="info-row"><span class="label">المستخدم</span><span class="value" id="set-user">—</span></div>
+        <div class="info-row"><span class="label">الدور</span><span class="value" id="set-role">—</span></div>
+        <div class="info-row"><span class="label">الباقة</span><span class="value" id="set-plan">—</span></div>
+        <div class="info-row"><span class="label">العملة</span><span class="value">ج.م</span></div>
+      </div>
+
+      <div class="card" style="border: 2px solid var(--primary);">
+        <div class="card-title" style="color:var(--primary);">⚙️ إدارة الاشتراك</div>
+        <div class="form-group">
+          <label class="form-label">خطة الاشتراك</label>
+          <select class="form-select" id="subPlan">
+            <option value="free">مجاني (تجربة)</option>
+            <option value="starter">Starter - مزرعة صغيرة</option>
+            <option value="pro">Pro - مزرعة متوسطة</option>
+            <option value="enterprise">Enterprise - شركة</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">تاريخ انتهاء الاشتراك</label>
+          <input type="date" class="form-input" id="subExpiry">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="updateSubscription()">تحديث الاشتراك</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">حد تنبيه المخزون</div>
+        <div class="form-group">
+          <label class="form-label">الحد الأدنى (كجم)</label>
+          <input type="number" class="form-input" id="lowStockThreshold" value="100">
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="saveSettings()">حفظ</button>
+      </div>
+
+      <button class="btn btn-danger" onclick="logout()" style="margin-top:10px;">تسجيل الخروج</button>
+    </div>
+  </div>
+</div>
+
+<div id="modalContainer"></div>
+<div id="toast" class="toast"></div>
+
+<script>
+// ============================================================
+// Supabase Configuration
+// ============================================================
+const SUPABASE_URL = 'https://cfzhgqxuotxxhxmtzzuu.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNmemhncXh1b3R4eGh4bXR6enV1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NjkwNjAsImV4cCI6MjExMTE0NTA2MH0.5kIgQlCt0tRF2xgREgzECxiJ4JJQTKK5Z8XwA17nR0A';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUser = null;
+let currentProfile = null;
+let currentOrg = null;
+let growthChart = null;
+let currentCycleTab = 'active';
+let currentVaccTab = 'records';
+let currentReportTab = 'summary';
+
+// ============================================================
+// Helpers
+// ============================================================
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 2800);
+}
+function today() { return new Date().toISOString().split('T')[0]; }
+function daysBetween(d1, d2) { return Math.floor((new Date(d2) - new Date(d1)) / 86400000); }
+function formatNum(n) { return Number(n||0).toLocaleString('ar-EG', {maximumFractionDigits:2}); }
+function formatMoney(n) { return formatNum(n) + ' ج.م'; }
+function canSeeFinancials() { return ['owner','manager','accountant'].includes(currentProfile?.role); }
+function isOwner() { return currentProfile?.role === 'owner'; }
+
+// ============================================================
+// Auth
+// ============================================================
+async function handleLogin() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  if(!email || !password) return toast('أدخل البيانات كاملة', 'error');
+  
+  const { data, error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) return toast('بيانات الدخول غير صحيحة', 'error');
+  
+  currentUser = data.user;
+  await loadProfile();
+}
+
+async function loadProfile() {
+  const { data: profile, error } = await sb.from('profiles')
+    .select('*, organizations(name, settings, plan, plan_expires_at)')
+    .eq('id', currentUser.id).single();
+  
+  if (!profile) return toast('الملف الشخصي غير موجود. تواصل مع المدير.', 'error');
+  
+  currentProfile = profile;
+  currentOrg = profile.organizations;
+  
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appLayout').classList.add('active');
+  document.getElementById('headerUser').textContent = profile.full_name;
+  document.getElementById('headerRole').textContent = roleLabel(profile.role);
+  document.getElementById('sidebarOrg').textContent = currentOrg.name;
+  document.getElementById('userAvatar').textContent = (profile.full_name||'?').charAt(0);
+  
+  document.getElementById('set-org').textContent = currentOrg.name;
+  document.getElementById('set-user').textContent = profile.full_name;
+  document.getElementById('set-role').textContent = roleLabel(profile.role);
+  document.getElementById('set-plan').textContent = currentOrg.plan || 'free';
+  
+  document.getElementById('subPlan').value = currentOrg.plan || 'free';
+  document.getElementById('subExpiry').value = currentOrg.plan_expires_at ? currentOrg.plan_expires_at.split('T')[0] : '';
+  
+  const settings = currentOrg.settings || {};
+  document.getElementById('lowStockThreshold').value = settings.lowStockThreshold || 100;
+  
+  renderDashboard();
+}
+
+function roleLabel(r) {
+  return { owner:'مالك', manager:'مدير', accountant:'محاسب', vet:'طبيب بيطري', supervisor:'مشرف', worker:'عامل', viewer:'مراقب' }[r] || r;
+}
+
+async function logout() {
+  try { await sb.auth.signOut({ scope: 'global' }); } catch(e) {}
+  try { localStorage.clear(); sessionStorage.clear(); } catch(e) {}
+  window.location.href = window.location.href.split('?')[0];
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebarOverlay').classList.toggle('active');
+}
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  document.querySelectorAll('.sidebar-item').forEach(n => n.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  
+  const titles = {
+    dashboard: 'لوحة التحكم', farms: 'المزارع والعنابر', cycles: 'دورات التربية',
+    vaccinations: 'التطعيمات', reports: 'التقارير', audit: 'سجل العمليات', settings: 'الإعدادات'
+  };
+  document.getElementById('pageTitle').textContent = titles[name] || '';
+  
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'farms') renderFarms();
+  if (name === 'cycles') renderCycles();
+  if (name === 'vaccinations') renderVaccinations();
+  if (name === 'reports') renderReports();
+  if (name === 'audit') renderAudit();
+  
+  // Close sidebar on mobile
+  if (window.innerWidth <= 768) {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('active');
+  }
+}
+
+// ============================================================
+// Business Logic
+// ============================================================
+function computeCycleStats(cycle, logs, purchases, expenses, sales) {
+  logs = (logs || []).sort((a,b) => a.log_date.localeCompare(b.log_date));
+  purchases = (purchases || []).sort((a,b) => a.purchase_date.localeCompare(b.purchase_date));
+  
+  const totalMortality = logs.reduce((s,l) => s + (l.mortality||0), 0);
+  const totalCulling = logs.reduce((s,l) => s + (l.culling||0), 0);
+  const currentBirds = Math.max(0, cycle.initial_count - totalMortality - totalCulling);
+  const mortalityRate = cycle.initial_count > 0 ? ((totalMortality+totalCulling)/cycle.initial_count*100) : 0;
+  
+  // FEED-3: Weighted average
+  let stock = 0, stockCost = 0, feedCost = 0, hasShortage = false;
+  const events = [];
+  purchases.forEach(p => events.push({date: p.purchase_date, type: 'p', data: p}));
+  logs.forEach(l => events.push({date: l.log_date, type: 'l', data: l}));
+  events.sort((a,b) => a.date.localeCompare(b.date));
+  
+  for (const e of events) {
+    if (e.type === 'p') { stock += e.data.quantity_kg; stockCost += e.data.total_cost; }
+    else {
+      const consumed = e.data.feed_consumed_kg || 0;
+      if (consumed > 0) {
+        const avg = stock > 0 ? stockCost / stock : 0;
+        if (consumed > stock) {
+          feedCost += stock * avg + (consumed - stock) * avg;
+          hasShortage = true; stock = 0; stockCost = 0;
+        } else {
+          feedCost += consumed * avg; stock -= consumed; stockCost -= consumed * avg;
+        }
+      }
+    }
+  }
+  
+  const chickCost = cycle.initial_count * (cycle.chick_price || 0);
+  const otherExpenses = (expenses || []).reduce((s,e) => s + parseFloat(e.amount), 0);
+  const totalCost = chickCost + feedCost + otherExpenses;
+  const revenue = (sales || []).reduce((s,x) => s + parseFloat(x.total_revenue), 0);
+  
+  // GROW-1, GROW-2, GROW-3
+  const weightLogs = logs.filter(l => l.sample_weight_g > 0);
+  const lastWeightLog = weightLogs[weightLogs.length-1];
+  const lastWeight = lastWeightLog?.sample_weight_g || cycle.initial_weight_g || 0;
+  const lastWeightDate = lastWeightLog?.log_date || '';
+  
+  const prevWeightLog = weightLogs.length > 1 ? weightLogs[weightLogs.length-2] : null;
+  const dailyGain = prevWeightLog && lastWeightLog ? 
+    (lastWeight - prevWeightLog.sample_weight_g) / Math.max(1, daysBetween(prevWeightLog.log_date, lastWeightLog.log_date)) : 0;
+  
+  const totalFeed = logs.reduce((s,l) => s + (l.feed_consumed_kg||0), 0);
+  const weightGain = lastWeight > 0 && cycle.initial_weight_g > 0 ? lastWeight - cycle.initial_weight_g : 0;
+  let fcr = null;
+  if (weightGain > 0 && logs.length > 0) {
+    let sumBirds = 0, cumLost = 0;
+    for (const l of logs) {
+      sumBirds += (cycle.initial_count - cumLost);
+      cumLost += (l.mortality||0) + (l.culling||0);
+    }
+    const avgBirds = sumBirds / logs.length;
+    if (avgBirds > 0) fcr = (totalFeed * 1000) / (weightGain * avgBirds);
+  }
+  
+  // CYC-5: Financial status
+  const missingReasons = [];
+  let financialStatus = 'final';
+  if (cycle.status !== 'ended') { financialStatus = 'preliminary'; missingReasons.push('الدورة لم تنتهِ بعد'); }
+  if (hasShortage) { financialStatus = 'preliminary'; missingReasons.push('نقص في سجل مخزون العلف'); }
+  if ((sales || []).length === 0 && cycle.status === 'ended') missingReasons.push('لم تُسجَّل مبيعات');
+  
+  return {
+    currentBirds, totalMortality, totalCulling, mortalityRate,
+    chickCost, feedCost, otherExpenses, totalCost, revenue,
+    profit: revenue - totalCost, financialStatus, missingReasons,
+    lastWeight, lastWeightDate, dailyGain, fcr, totalFeed, hasShortage
+  };
+}
+
+// ============================================================
+// Dashboard
+// ============================================================
+async function renderDashboard() {
+  const { data: cycles } = await sb.from('cycles').select('*').eq('status', 'active').is('deleted_at', null);
+  const { data: farms } = await sb.from('farms').select('*').is('deleted_at', null).eq('is_archived', false);
+  const { data: houses } = await sb.from('houses').select('*').is('deleted_at', null);
+  
+  window._cycleData = {};
+  if (cycles) {
+    for (const c of cycles) {
+      const [l, p, e, s] = await Promise.all([
+        sb.from('daily_logs').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('feed_purchases').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('expenses').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('sales').select('*').eq('cycle_id', c.id).is('deleted_at', null)
+      ]);
+      window._cycleData[c.id] = { logs: l.data||[], purchases: p.data||[], expenses: e.data||[], sales: s.data||[] };
+    }
+  }
+
+  let totalBirds = 0;
+  (cycles || []).forEach(c => {
+    const d = window._cycleData[c.id];
+    totalBirds += computeCycleStats(c, d.logs, d.purchases, d.expenses, d.sales).currentBirds;
+  });
+  
+  const { data: allP } = await sb.from('feed_purchases').select('quantity_kg, total_cost').is('deleted_at', null);
+  const { data: allL } = await sb.from('daily_logs').select('feed_consumed_kg').is('deleted_at', null);
+  const totalPurchased = (allP||[]).reduce((s,x) => s + x.quantity_kg, 0);
+  const totalConsumed = (allL||[]).reduce((s,x) => s + (x.feed_consumed_kg||0), 0);
+  const currentFeedStock = Math.max(0, totalPurchased - totalConsumed);
+  const feedValue = (allP||[]).reduce((s,x) => s + x.total_cost, 0);
+  
+  const { data: endedCycles } = await sb.from('cycles').select('*').eq('status', 'ended').is('deleted_at', null);
+  let totalProfit = 0;
+  if (endedCycles && canSeeFinancials()) {
+    for (const c of endedCycles) {
+      const [l, p, e, s] = await Promise.all([
+        sb.from('daily_logs').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('feed_purchases').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('expenses').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('sales').select('*').eq('cycle_id', c.id).is('deleted_at', null)
+      ]);
+      totalProfit += computeCycleStats(c, l.data, p.data, e.data, s.data).profit;
+    }
+  }
+
+  document.getElementById('stat-cycles').textContent = cycles?.length || 0;
+  document.getElementById('stat-birds').textContent = formatNum(totalBirds) + ' طائر';
+  document.getElementById('stat-farms').textContent = farms?.length || 0;
+  document.getElementById('stat-houses').textContent = houses?.length || 0;
+  document.getElementById('stat-feed').textContent = formatNum(currentFeedStock);
+  document.getElementById('stat-feed-value').textContent = formatMoney(feedValue);
+  document.getElementById('stat-profit').textContent = canSeeFinancials() ? formatNum(totalProfit) : '🔒';
+  document.getElementById('stat-profit').style.color = totalProfit >= 0 ? 'var(--primary)' : 'var(--danger)';
+  document.getElementById('stat-profit-count').textContent = endedCycles?.length + ' دورة';
+  
+  // Active cycles list
+  const acl = document.getElementById('activeCyclesList');
+  acl.innerHTML = '';
+  if (cycles && cycles.length > 0) {
+    for (const c of cycles) {
+      const d = window._cycleData[c.id];
+      const stats = computeCycleStats(c, d.logs, d.purchases, d.expenses, d.sales);
+      const age = daysBetween(c.start_date, today());
+      const { data: h } = await sb.from('houses').select('name, farms(name)').eq('id', c.house_id).single();
+      acl.innerHTML += `
+        <div class="list-item" onclick="openCycleDetail('${c.id}')">
+          <div class="list-item-header">
+            <div>
+              <div class="list-item-title">${c.name}</div>
+              <div class="list-item-sub">${h?.farms?.name || ''} - ${h?.name || ''} · يوم ${age}</div>
+            </div>
+            <span class="badge badge-success">نشطة</span>
+          </div>
+          <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:12px;">
+            <span>المتبقي: <strong>${formatNum(stats.currentBirds)}</strong></span>
+            <span>النفوق: <strong style="color:var(--danger);">${formatNum(stats.mortalityRate)}%</strong></span>
+            <span>آخر وزن: <strong>${formatNum(stats.lastWeight)} جم</strong></span>
+          </div>
+        </div>`;
+    }
+  } else {
+    acl.innerHTML = `<div class="empty-state"><p>لا توجد دورات نشطة</p></div>`;
+  }
+
+  // Alerts (LOG-7, FEED-5)
+  const alerts = [];
+  const threshold = (currentOrg.settings?.lowStockThreshold) || 100;
+  if (currentFeedStock < threshold) {
+    alerts.push({type:'warning', icon:'⚠️', msg:`مخزون العلف منخفض: ${formatNum(currentFeedStock)} كجم (الحد: ${threshold})`});
+  }
+  
+  if (cycles) {
+    const { data: todayLogs } = await sb.from('daily_logs').select('cycle_id').eq('log_date', today()).is('deleted_at', null);
+    const loggedIds = new Set((todayLogs||[]).map(l => l.cycle_id));
+    for (const c of cycles) {
+      if (!loggedIds.has(c.id)) {
+        alerts.push({type:'info', icon:'📝', msg:`لم يُسجَّل بيانات اليوم للدورة: ${c.name}`});
+      }
+      const d = window._cycleData[c.id];
+      const stats = computeCycleStats(c, d.logs, d.purchases, d.expenses, d.sales);
+      if (stats.mortalityRate > 5) {
+        alerts.push({type:'danger', icon:'🚨', msg:`نسبة نفوق مرتفعة في ${c.name}: ${formatNum(stats.mortalityRate)}%`});
+      }
+    }
+  }
+  
+  const al = document.getElementById('alertsList');
+  al.innerHTML = alerts.length === 0 ? 
+    `<div class="alert success"><span class="alert-icon">✅</span><div>لا توجد تنبيهات — كل شيء يسير بشكل طبيعي</div></div>` : 
+    alerts.map(a => `<div class="alert ${a.type}"><span class="alert-icon">${a.icon}</span><div>${a.msg}</div></div>`).join('');
+
+  renderGrowthChart(cycles?.[0]);
+}
+
+function renderGrowthChart(cycle) {
+  const canvas = document.getElementById('growthChart');
+  if (growthChart) growthChart.destroy();
+  if (!cycle || !window._cycleData[cycle.id]) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#64748b'; ctx.font = '14px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('لا توجد دورات نشطة لعرض المنحنى', canvas.width/2, canvas.height/2);
+    return;
+  }
+  
+  const logs = (window._cycleData[cycle.id].logs || []).filter(l => l.sample_weight_g > 0).sort((a,b) => a.log_date.localeCompare(b.log_date));
+  if (logs.length === 0) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.fillStyle = '#64748b'; ctx.font = '14px Segoe UI'; ctx.textAlign = 'center';
+    ctx.fillText('لا توجد بيانات أوزان بعد — سجّل وزن عينة', canvas.width/2, canvas.height/2);
+    return;
+  }
+  
+  growthChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: logs.map(l => 'يوم ' + daysBetween(cycle.start_date, l.log_date)),
+      datasets: [{
+        label: 'الوزن (جرام)',
+        data: logs.map(l => l.sample_weight_g),
+        borderColor: '#166534', backgroundColor: 'rgba(22, 101, 52, 0.1)',
+        tension: 0.3, fill: true, pointRadius: 5, pointBackgroundColor: '#166534'
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: 'جرام' } },
+        x: { title: { display: true, text: 'عمر الدورة' } }
+      }
+    }
+  });
+}
+
+// ============================================================
+// Farms (FARM-1 to FARM-4)
+// ============================================================
+async function renderFarms() {
+  const { data: farms } = await sb.from('farms').select('*').is('deleted_at', null).order('created_at', {ascending:false});
+  const container = document.getElementById('farmsList');
+  if (!farms?.length) {
+    container.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3L2 12h3v8h6v-6h2v6h6v-8h3L12 3z"/></svg>
+      <h3>لا توجد مزارع</h3><p>ابدأ بإضافة مزرعتك الأولى</p></div>`;
+    return;
+  }
+  
+  container.innerHTML = '';
+  for (const f of farms) {
+    const { data: houses } = await sb.from('houses').select('*').eq('farm_id', f.id).is('deleted_at', null);
+    const activeCycles = [];
+    for (const h of (houses||[])) {
+      const { data: c } = await sb.from('cycles').select('id').eq('house_id', h.id).eq('status', 'active').is('deleted_at', null).limit(1);
+      if (c?.length) activeCycles.push(c[0].id);
+    }
+    container.innerHTML += `
+      <div class="list-item" onclick="openFarmDetail('${f.id}')">
+        <div class="list-item-header">
+          <div>
+            <div class="list-item-title">${f.name} ${f.is_archived?'<span class="badge badge-neutral">مؤرشف</span>':''}</div>
+            <div class="list-item-sub">${f.governorate||''} ${f.area?'· '+f.area:''}</div>
+          </div>
+          <span class="badge ${activeCycles.length > 0 ? 'badge-success' : 'badge-neutral'}">${houses?.length||0} عنبر</span>
+        </div>
+        <div class="list-item-sub" style="margin-top:4px;">
+          ${f.manager_id ? 'المسؤول: '+f.manager_id+' · ' : ''}
+          ${activeCycles.length > 0 ? activeCycles.length+' دورة نشطة' : 'لا دورات نشطة'}
+        </div>
+      </div>`;
+  }
+}
+
+function openFarmModal(id=null) {
+  const loadFarm = async () => {
+    let f = null;
+    if (id) { const { data } = await sb.from('farms').eq('id', id).single(); f = data; }
+    showModal(f ? 'تعديل مزرعة' : 'إضافة مزرعة', `
+      <div class="form-group"><label class="form-label">اسم المزرعة *</label><input type="text" class="form-input" id="farmName" value="${f?.name||''}"></div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">المحافظة</label><input type="text" class="form-input" id="farmGov" value="${f?.governorate||''}"></div>
+        <div class="form-group"><label class="form-label">المنطقة</label><input type="text" class="form-input" id="farmArea" value="${f?.area||''}"></div>
+      </div>
+      <div class="form-group"><label class="form-label">المسؤول</label><input type="text" class="form-input" id="farmManager" value="${f?.manager_id||''}"></div>
+      <div class="form-group"><label class="form-label">ملاحظات</label><textarea class="form-textarea" id="farmNotes">${f?.notes||''}</textarea></div>
+    `, `<button class="btn btn-primary" onclick="saveFarm('${id||''}')">حفظ</button>`);
+  };
+  loadFarm();
+}
+
+async function saveFarm(id) {
+  const name = document.getElementById('farmName').value.trim();
+  if (!name) return toast('أدخل اسم المزرعة', 'error');
+  const payload = {
+    org_id: currentProfile.org_id, name,
+    governorate: document.getElementById('farmGov').value.trim(),
+    area: document.getElementById('farmArea').value.trim(),
+    manager_id: document.getElementById('farmManager').value.trim() || null,
+    notes: document.getElementById('farmNotes').value.trim()
+  };
+  
+  if (id) await sb.from('farms').update(payload).eq('id', id);
+  else await sb.from('farms').insert(payload);
+  
+  await auditLog(id ? 'UPDATE' : 'CREATE', 'farms', id || 'new', name);
+  closeModal(); renderFarms(); toast('تم الحفظ', 'success');
+}
+
+async function archiveFarm(id) {
+  const { data: f } = await sb.from('farms').eq('id', id).single();
+  await sb.from('farms').update({ is_archived: !f.is_archived }).eq('id', id);
+  await auditLog('UPDATE', 'farms', id, f.is_archived ? 'استرجاع' : 'أرشفة');
+  renderFarms(); toast(f.is_archived ? 'تم الاسترجاع' : 'تم الأرشفة', 'success');
+}
+
+async function deleteFarm(id) {
+  // FARM-4: Prevent deletion if cycles exist
+  const { data: houses } = await sb.from('houses').select('id').eq('farm_id', id);
+  if (houses?.length) {
+    const { data: cycles } = await sb.from('cycles').select('id').in('house_id', houses.map(h=>h.id)).is('deleted_at', null);
+    if (cycles?.length) return toast('لا يمكن حذف مزرعة بها دورات (FARM-4)', 'error');
+  }
+  if (!confirm('حذف المزرعة نهائياً؟')) return;
+  await sb.from('farms').update({ deleted_at: new Date().toISOString() }).eq('id', id);
+  await auditLog('DELETE', 'farms', id, '');
+  closeModal(); renderFarms(); toast('تم الحذف', 'success');
+}
+
+async function openFarmDetail(id) {
+  const { data: f } = await sb.from('farms').select('*').eq('id', id).single();
+  const { data: houses } = await sb.from('houses').select('*').eq('farm_id', id).is('deleted_at', null);
+  
+  let housesHtml = '';
+  if (houses && houses.length > 0) {
+    for (const h of houses) {
+      const { data: cycle } = await sb.from('cycles').select('id').eq('house_id', h.id).eq('status', 'active').is('deleted_at', null).limit(1).single();
+      housesHtml += `
+        <div class="list-item" style="margin-bottom:6px;" ${cycle ? `onclick="closeModal(); openCycleDetail('${cycle.id}')"` : ''}>
+          <div class="list-item-header">
+            <div>
+              <div class="list-item-title">${h.name}</div>
+              <div class="list-item-sub">السعة: ${h.capacity||'—'} طائر · المساحة: ${h.area_sqm||'—'} م²</div>
+            </div>
+            ${cycle ? '<span class="badge badge-success">نشط</span>' : '<span class="badge badge-neutral">فارغ</span>'}
+          </div>
+        </div>`;
+    }
+  } else {
+    housesHtml = '<p style="text-align:center; color:var(--muted);">لا عنابر</p>';
+  }
+  
+  showModal(f.name, `
+    <div class="info-row"><span class="label">المحافظة</span><span class="value">${f.governorate||'—'}</span></div>
+    <div class="info-row"><span class="label">المنطقة</span><span class="value">${f.area||'—'}</span></div>
+    <div class="info-row"><span class="label">المسؤول</span><span class="value">${f.manager_id||'—'}</span></div>
+    ${f.notes ? `<div style="margin-top:8px; padding:10px; background:#f1f5f9; border-radius:8px; font-size:12px;"><strong>ملاحظات:</strong> ${f.notes}</div>` : ''}
+    <div class="section-title">العنابر</div>
+    ${housesHtml}
+    <button class="btn btn-primary btn-sm" onclick="closeModal(); openHouseModal('${id}')" style="margin-top:8px;">+ إضافة عنبر</button>
+    <div style="display:flex; gap:8px; margin-top:14px;">
+      <button class="btn btn-secondary btn-sm" onclick="closeModal(); openFarmModal('${id}')">تعديل</button>
+      <button class="btn btn-secondary btn-sm" onclick="archiveFarm('${id}'); closeModal();">${f.is_archived ? 'استرجاع' : 'أرشفة'}</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteFarm('${id}')">حذف</button>
+    </div>
+  `);
+}
+
+function openHouseModal(farmId) {
+  showModal('إضافة عنبر', `
+    <div class="form-group"><label class="form-label">اسم العنبر *</label><input type="text" class="form-input" id="houseName" placeholder="عنبر 1"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">المساحة (م²)</label><input type="number" class="form-input" id="houseArea"></div>
+      <div class="form-group"><label class="form-label">السعة (طائر)</label><input type="number" class="form-input" id="houseCapacity"></div>
+    </div>
+  `, `<button class="btn btn-primary" onclick="saveHouse('${farmId}')">حفظ</button>`);
+}
+
+async function saveHouse(farmId) {
+  const name = document.getElementById('houseName').value.trim();
+  if (!name) return toast('أدخل اسم العنبر', 'error');
+  await sb.from('houses').insert({
+    org_id: currentProfile.org_id, farm_id: farmId, name,
+    area_sqm: parseFloat(document.getElementById('houseArea').value) || null,
+    capacity: parseInt(document.getElementById('houseCapacity').value) || null
+  });
+  closeModal(); openFarmDetail(farmId); toast('تم الحفظ', 'success');
+}
+
+// ============================================================
+// Cycles (CYC-1 to CYC-8)
+// ============================================================
+function switchCycleTab(tab, btn) {
+  currentCycleTab = tab;
+  document.querySelectorAll('#page-cycles .tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderCycles();
+}
+
+async function renderCycles() {
+  let query = sb.from('cycles').select('*').is('deleted_at', null);
+  if (currentCycleTab === 'active') query = query.eq('status', 'active');
+  else if (currentCycleTab === 'ended') query = query.eq('status', 'ended');
+  
+  const { data: cycles } = await query.order('start_date', {ascending:false});
+  const container = document.getElementById('cyclesList');
+  if (!cycles?.length) {
+    container.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>
+      <h3>لا توجد دورات</h3><p>اضغط على "+ دورة جديدة" للبدء</p></div>`;
+    return;
+  }
+  
+  container.innerHTML = '';
+  for (const c of cycles) {
+    const [l, p, e, s] = await Promise.all([
+      sb.from('daily_logs').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+      sb.from('feed_purchases').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+      sb.from('expenses').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+      sb.from('sales').select('*').eq('cycle_id', c.id).is('deleted_at', null)
+    ]);
+    const stats = computeCycleStats(c, l.data, p.data, e.data, s.data);
+    const age = daysBetween(c.start_date, c.end_date || today());
+    const { data: h } = await sb.from('houses').select('name, farms(name)').eq('id', c.house_id).single();
+    
+    container.innerHTML += `
+      <div class="list-item" onclick="openCycleDetail('${c.id}')">
+        <div class="list-item-header">
+          <div>
+            <div class="list-item-title">${c.name}</div>
+            <div class="list-item-sub">${h?.farms?.name || ''} - ${h?.name || ''}</div>
+          </div>
+          <span class="badge ${c.status==='active'?'badge-success':'badge-neutral'}">${c.status==='active'?'نشطة':'منتهية'}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-top:8px; font-size:12px; flex-wrap:wrap; gap:8px;">
+          <span>العمر: <strong>${age} يوم</strong></span>
+          <span>المتبقي: <strong>${formatNum(stats.currentBirds)}</strong></span>
+          <span>النفوق: <strong style="color:var(--danger);">${formatNum(stats.mortalityRate)}%</strong></span>
+          ${c.status==='ended' && canSeeFinancials() ? `<span>الربح: <strong style="color:${stats.profit>=0?'var(--primary)':'var(--danger)'}">${formatMoney(stats.profit)}</strong></span>` : ''}
+        </div>
+      </div>`;
+  }
+}
+
+async function openCycleModal() {
+  const { data: houses } = await sb.from('houses').select('*, farms(name)').is('deleted_at', null);
+  // CYC-3: Only houses without active cycles
+  const { data: activeCycles } = await sb.from('cycles').select('house_id').eq('status', 'active').is('deleted_at', null);
+  const activeHouseIds = (activeCycles||[]).map(c => c.house_id);
+  const availableHouses = (houses||[]).filter(h => !activeHouseIds.includes(h.id));
+  
+  if (!availableHouses.length) return toast('لا توجد عنابر فارغة (CYC-3)', 'warning');
+  
+  showModal('دورة تربية جديدة', `
+    <div class="form-group"><label class="form-label">العنبر *</label>
+      <select class="form-select" id="cHouse">${availableHouses.map(h => `<option value="${h.id}">${h.farms?.name} - ${h.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label class="form-label">اسم الدورة</label><input type="text" class="form-input" id="cName" placeholder="دورة الشتاء 2026"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">تاريخ الاستقبال *</label><input type="date" class="form-input" id="cDate" value="${today()}"></div>
+      <div class="form-group"><label class="form-label">العدد *</label><input type="number" class="form-input" id="cCount" placeholder="5000"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">المورد</label><input type="text" class="form-input" id="cSupplier"></div>
+      <div class="form-group"><label class="form-label">السلالة</label><input type="text" class="form-input" id="cBreed" placeholder="كووب 500"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">عمر الاستلام (يوم)</label><input type="number" class="form-input" id="cAge" value="1"></div>
+      <div class="form-group"><label class="form-label">${canSeeFinancials() ? 'سعر الكتكوت (ج.م) *' : 'سعر الكتكوت (مخفي - CYC-8)'}</label>
+        <input type="number" step="0.01" class="form-input" id="cPrice" placeholder="25" ${!canSeeFinancials()?'disabled':''}></div>
+    </div>
+    <div class="form-group"><label class="form-label">وزن ابتدائي (جرام) - اختياري</label><input type="number" step="0.1" class="form-input" id="cWeight" placeholder="42"></div>
+  `, `<button class="btn btn-primary" onclick="saveCycle()">بدء الدورة</button>`);
+}
+
+async function saveCycle() {
+  const houseId = document.getElementById('cHouse').value;
+  const startDate = document.getElementById('cDate').value;
+  const count = parseInt(document.getElementById('cCount').value);
+  if (!houseId || !startDate || !count) return toast('أكمل الحقول المطلوبة', 'error');
+  if (canSeeFinancials() && !document.getElementById('cPrice').value) return toast('أدخل سعر الكتكوت', 'error');
+  
+  const payload = {
+    org_id: currentProfile.org_id, house_id: houseId,
+    name: document.getElementById('cName').value.trim() || `دورة ${startDate}`,
+    start_date: startDate, initial_count: count,
+    supplier_id: null, // Simplified for M1
+    breed: document.getElementById('cBreed').value.trim(),
+    chick_age_days: parseInt(document.getElementById('cAge').value) || 1,
+    chick_price: canSeeFinancials() ? parseFloat(document.getElementById('cPrice').value) : null,
+    initial_weight_g: parseFloat(document.getElementById('cWeight').value) || null,
+    status: 'active', financial_status: 'preliminary'
+  };
+  
+  const { data, error } = await sb.from('cycles').insert(payload).select().single();
+  if (error) return toast('خطأ: ' + error.message, 'error');
+  
+  await auditLog('CREATE', 'cycles', data.id, payload.name);
+  closeModal(); renderCycles(); renderDashboard(); toast('تم بدء الدورة', 'success');
+}
+
+async function openCycleDetail(id) {
+  const { data: c } = await sb.from('cycles').select('*, houses(name, farms(name))').eq('id', id).single();
+  const [l, p, e, s] = await Promise.all([
+    sb.from('daily_logs').select('*').eq('cycle_id', id).is('deleted_at', null),
+    sb.from('feed_purchases').select('*').eq('cycle_id', id).is('deleted_at', null),
+    sb.from('expenses').select('*').eq('cycle_id', id).is('deleted_at', null),
+    sb.from('sales').select('*').eq('cycle_id', id).is('deleted_at', null)
+  ]);
+  const stats = computeCycleStats(c, l.data, p.data, e.data, s.data);
+  const age = daysBetween(c.start_date, c.end_date || today());
+  
+  showModal(c.name, `
+    <div class="cycle-status-bar">
+      <h2>${c.houses?.farms?.name} - ${c.houses?.name}</h2>
+      <div class="meta">بدأ: ${c.start_date} · العمر: ${age} يوم ${c.status==='ended'?'· منتهية':''}</div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card info"><div class="stat-label">الطيور الحالية</div><div class="stat-value">${formatNum(stats.currentBirds)}</div><div class="stat-sub">من ${formatNum(c.initial_count)}</div></div>
+      <div class="stat-card danger"><div class="stat-label">النفوق الكلي</div><div class="stat-value">${formatNum(stats.totalMortality+stats.totalCulling)}</div><div class="stat-sub">${formatNum(stats.mortalityRate)}%</div></div>
+      <div class="stat-card"><div class="stat-label">آخر وزن (جرام)</div><div class="stat-value">${formatNum(stats.lastWeight||0)}</div><div class="stat-sub">${stats.lastWeightDate||'—'}</div></div>
+      <div class="stat-card warning"><div class="stat-label">FCR</div><div class="stat-value">${stats.fcr?formatNum(stats.fcr):'—'}</div><div class="stat-sub">${stats.fcr?'تقديري (GROW-3)':'لا بيانات'}</div></div>
+    </div>
+    ${canSeeFinancials() ? `
+    <div class="card">
+      <div class="card-title">الحالة المالية: 
+        <span class="badge ${stats.financialStatus==='final'?'badge-success':'badge-warning'}">${stats.financialStatus==='final'?'نهائي':'مبدئي'}</span>
+      </div>
+      ${stats.financialStatus!=='final' && stats.missingReasons.length > 0 ? `
+        <div style="background:#fef3c7; padding:10px; border-radius:8px; font-size:12px; margin-bottom:10px;">
+          <strong>أسباب عدم الاكتمال:</strong>
+          <ul style="margin:6px 0 0 16px;">${stats.missingReasons.map(r => `<li>${r}</li>`).join('')}</ul>
+        </div>` : ''}
+      <div class="info-row"><span class="label">تكلفة الكتاكيت</span><span class="value">${formatMoney(stats.chickCost)}</span></div>
+      <div class="info-row"><span class="label">تكلفة العلف (متوسط مرجح)</span><span class="value">${formatMoney(stats.feedCost)}</span></div>
+      <div class="info-row"><span class="label">مصروفات أخرى</span><span class="value">${formatMoney(stats.otherExpenses)}</span></div>
+      <div class="info-row"><span class="label">إجمالي التكلفة</span><span class="value"><strong>${formatMoney(stats.totalCost)}</strong></span></div>
+      <div class="info-row"><span class="label">الإيرادات</span><span class="value">${formatMoney(stats.revenue)}</span></div>
+      <div class="info-row" style="background:#f0fdf4; padding:10px; border-radius:8px; margin-top:8px;">
+        <span class="label"><strong>الربح</strong></span>
+        <span class="value" style="color:${stats.profit>=0?'var(--primary)':'var(--danger)'}; font-size:16px;">${formatMoney(stats.profit)}</span>
+      </div>
+    </div>` : `<div class="card" style="text-align:center; color:var(--muted);">🔒 البيانات المالية متاحة للمالك والمحاسب فقط (CYC-8)</div>`}
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px;">
+      <button class="btn btn-primary btn-sm" onclick="closeModal(); openLogModal('${c.id}')">📝 تسجيل يومي</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal(); openWeighModal('${c.id}')">⚖️ وزن</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal(); openFeedModal('${c.id}')">🛒 علف</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal(); openExpenseModal('${c.id}')">💸 مصروف</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal(); openSaleModal('${c.id}')">💰 بيع</button>
+      <button class="btn btn-secondary btn-sm" onclick="closeModal(); openVaccineModal('${c.id}')">💉 تطعيم</button>
+    </div>
+    ${c.status==='active' ? 
+      (isOwner() ? `<button class="btn btn-danger btn-sm" onclick="endCycle('${c.id}')" style="margin-top:8px;">إنهاء الدورة (CYC-4)</button>` : '') :
+      (isOwner() ? `<button class="btn btn-secondary btn-sm" onclick="reopenCycle('${c.id}')" style="margin-top:8px;">إعادة فتح (CYC-4)</button>` : '')}
+  `);
+}
+
+async function endCycle(id) {
+  if (!isOwner()) return toast('فقط المالك يمكنه إنهاء الدورات (CYC-4)', 'error');
+  if (!confirm('إنهاء الدورة؟')) return;
+  await sb.from('cycles').update({ status: 'ended', end_date: today() }).eq('id', id);
+  await auditLog('UPDATE', 'cycles', id, 'إنهاء دورة');
+  closeModal(); renderCycles(); renderDashboard(); toast('تم إنهاء الدورة', 'success');
+}
+
+async function reopenCycle(id) {
+  if (!isOwner()) return toast('فقط المالك (CYC-4)', 'error');
+  if (!confirm('إعادة فتح الدورة؟')) return;
+  await sb.from('cycles').update({ status: 'active', end_date: null }).eq('id', id);
+  await auditLog('UPDATE', 'cycles', id, 'إعادة فتح');
+  closeModal(); renderCycles(); toast('تم إعادة الفتح', 'success');
+}
+
+// ============================================================
+// Daily Log (LOG-1 to LOG-8)
+// ============================================================
+async function openLogModal(cycleId=null) {
+  const { data: cycles } = await sb.from('cycles').select('*').eq('status', 'active').is('deleted_at', null);
+  if (!cycles?.length) return toast('لا دورات نشطة', 'warning');
+  const def = cycleId || cycles[0].id;
+  
+  showModal('تسجيل يومي (LOG-1)', `
+    <div class="form-group"><label class="form-label">الدورة *</label>
+      <select class="form-select" id="lCycle">${cycles.map(c=>`<option value="${c.id}" ${c.id===def?'selected':''}>${c.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label class="form-label">التاريخ *</label><input type="date" class="form-input" id="lDate" value="${today()}" max="${today()}"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">نفوق</label><input type="number" class="form-input" id="lMort" value="0" min="0"></div>
+      <div class="form-group"><label class="form-label">استبعاد</label><input type="number" class="form-input" id="lCull" value="0" min="0"></div>
+    </div>
+    <div class="form-group"><label class="form-label">علف مستهلك (كجم) *</label><input type="number" step="0.1" class="form-input" id="lFeed" value="0" min="0"></div>
+    <div class="form-group"><label class="form-label">وزن عينة (جرام) - اختياري</label><input type="number" step="0.1" class="form-input" id="lWeight"></div>
+    <div class="section-title">بيانات البيئة (LOG-2) - اختيارية</div>
+    <div class="form-row-3">
+      <div class="form-group"><label class="form-label">مياه (لتر)</label><input type="number" step="0.1" class="form-input" id="lWater" value="0"></div>
+      <div class="form-group"><label class="form-label">حرارة (°م)</label><input type="number" step="0.1" class="form-input" id="lTemp"></div>
+      <div class="form-group"><label class="form-label">رطوبة (%)</label><input type="number" step="0.1" class="form-input" id="lHumidity"></div>
+    </div>
+    <div class="form-group"><label class="form-label">ملاحظات</label><textarea class="form-textarea" id="lNotes"></textarea></div>
+  `, `<button class="btn btn-primary" onclick="saveLog()">حفظ التسجيل</button>`);
+}
+
+async function saveLog() {
+  const cycleId = document.getElementById('lCycle').value;
+  const date = document.getElementById('lDate').value;
+  const mort = parseInt(document.getElementById('lMort').value) || 0;
+  const cull = parseInt(document.getElementById('lCull').value) || 0;
+  const feed = parseFloat(document.getElementById('lFeed').value) || 0;
+  const weight = parseFloat(document.getElementById('lWeight').value) || null;
+  const water = parseFloat(document.getElementById('lWater').value) || 0;
+  const temp = parseFloat(document.getElementById('lTemp').value) || null;
+  const humidity = parseFloat(document.getElementById('lHumidity').value) || null;
+  const notes = document.getElementById('lNotes').value.trim();
+  
+  if (!date) return toast('أدخل التاريخ', 'error');
+  
+  // LOG-5: Validations
+  const { data: c } = await sb.from('cycles').select('initial_count, start_date, status').eq('id', cycleId).single();
+  
+  // LOG-8: Prevent registration in ended cycle
+  if (c.status === 'ended') return toast('الدورة منتهية - لا تقبل تسجيل (LOG-8)', 'error');
+  
+  if (date < c.start_date) return toast('التاريخ قبل بداية الدورة (LOG-5)', 'error');
+  const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+  if (date > tomorrow.toISOString().split('T')[0]) return toast('لا يمكن التسجيل بتاريخ بعد غد (LOG-5)', 'error');
+  if (mort < 0 || cull < 0 || feed < 0) return toast('القيم لا يمكن أن تكون سالبة (LOG-5)', 'error');
+  
+  const { data: logsBefore } = await sb.from('daily_logs').select('mortality, culling').eq('cycle_id', cycleId).lt('log_date', date).is('deleted_at', null);
+  const removedBefore = (logsBefore||[]).reduce((s,l) => s + (l.mortality||0) + (l.culling||0), 0);
+  if (mort + cull > c.initial_count - removedBefore) return toast('النفوق أكبر من المتبقي (LOG-5)', 'error');
+  
+  const isLate = date < today();
+  const payload = {
+    org_id: currentProfile.org_id, cycle_id: cycleId, log_date: date,
+    mortality: mort, culling: cull, feed_consumed_kg: feed,
+    water_consumed_l: water, temperature_c: temp, humidity_pct: humidity,
+    sample_weight_g: weight, notes,
+    is_late: isLate, recorded_by: currentUser.id
+  };
+  
+  const { data: existing } = await sb.from('daily_logs').select('id').eq('cycle_id', cycleId).eq('log_date', date).is('deleted_at', null).single();
+  if (existing) {
+    if (!confirm('يوجد تسجيل بنفس التاريخ. استبدال؟ (LOG-4)')) return;
+    await sb.from('daily_logs').update(payload).eq('id', existing.id);
+    await auditLog('UPDATE', 'daily_logs', existing.id, isLate ? 'تسجيل متأخر' : 'تعديل');
+  } else {
+    const { data, error } = await sb.from('daily_logs').insert(payload).select().single();
+    if (error) return toast('خطأ: ' + error.message, 'error');
+    await auditLog('CREATE', 'daily_logs', data.id, date + (isLate ? ' (متأخر)' : ''));
+  }
+  closeModal(); renderDashboard(); toast(isLate ? 'تم التسجيل (متأخر - LOG-6)' : 'تم التسجيل', 'success');
+}
+
+// ============================================================
+// Weigh (GROW-1 to GROW-4)
+// ============================================================
+async function openWeighModal(cycleId=null) {
+  const { data: cycles } = await sb.from('cycles').select('*').eq('status', 'active').is('deleted_at', null);
+  if (!cycles?.length) return toast('لا دورات نشطة', 'warning');
+  showModal('وزن عينة (GROW-1)', `
+    <div class="form-group"><label class="form-label">الدورة *</label>
+      <select class="form-select" id="wCycle">${cycles.map(c=>`<option value="${c.id}" ${c.id===cycleId?'selected':''}>${c.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label class="form-label">التاريخ *</label><input type="date" class="form-input" id="wDate" value="${today()}"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">متوسط الوزن (جرام) *</label><input type="number" step="0.1" class="form-input" id="wAvg" placeholder="500"></div>
+      <div class="form-group"><label class="form-label">عدد العينة (اختياري)</label><input type="number" class="form-input" id="wCount" placeholder="10"></div>
+    </div>
+  `, `<button class="btn btn-primary" onclick="saveWeigh()">حفظ</button>`);
+}
+
+async function saveWeigh() {
+  const cycleId = document.getElementById('wCycle').value;
+  const date = document.getElementById('wDate').value;
+  const avg = parseFloat(document.getElementById('wAvg').value);
+  const count = parseInt(document.getElementById('wCount').value) || null;
+  if (!date || !avg) return toast('أكمل الحقول', 'error');
+  
+  const { data: existing } = await sb.from('daily_logs').select('id').eq('cycle_id', cycleId).eq('log_date', date).is('deleted_at', null).single();
+  if (existing) {
+    await sb.from('daily_logs').update({ sample_weight_g: avg, sample_count: count }).eq('id', existing.id);
+    await auditLog('UPDATE', 'daily_logs', existing.id, 'وزن عينة');
+  } else {
+    await sb.from('daily_logs').insert({
+      org_id: currentProfile.org_id, cycle_id: cycleId, log_date: date,
+      mortality: 0, culling: 0, feed_consumed_kg: 0,
+      sample_weight_g: avg, sample_count: count,
+      notes: 'وزن عينة', recorded_by: currentUser.id
+    });
+    await auditLog('CREATE', 'daily_logs', 'new', 'وزن عينة');
+  }
+  closeModal(); toast('تم حفظ الوزن', 'success');
+}
+
+// ============================================================
+// Feed (FEED-1 to FEED-5)
+// ============================================================
+async function openFeedModal(cycleId=null) {
+  const { data: cycles } = await sb.from('cycles').select('*').eq('status', 'active').is('deleted_at', null);
+  if (!cycles?.length) return toast('لا دورات نشطة', 'warning');
+  showModal('شراء علف (FEED-1)', `
+    <div class="form-group"><label class="form-label">الدورة *</label>
+      <select class="form-select" id="fCycle">${cycles.map(c=>`<option value="${c.id}" ${c.id===cycleId?'selected':''}>${c.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label class="form-label">التاريخ *</label><input type="date" class="form-input" id="fDate" value="${today()}"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">الكمية (كجم) *</label><input type="number" step="0.1" class="form-input" id="fQty" placeholder="1000"></div>
+      <div class="form-group"><label class="form-label">الإجمالي (ج.م) *</label><input type="number" step="0.01" class="form-input" id="fTotal" placeholder="10000"></div>
+    </div>
+    <div class="form-group"><label class="form-label">المورد</label><input type="text" class="form-input" id="fSupplier"></div>
+    <div class="form-group"><label class="form-label">نوع العلف</label><input type="text" class="form-input" id="fType" placeholder="بادئ / نامي / ناهي"></div>
+  `, `<button class="btn btn-primary" onclick="saveFeed()">حفظ</button>`);
+}
+
+async function saveFeed() {
+  const cycleId = document.getElementById('fCycle').value;
+  const date = document.getElementById('fDate').value;
+  const qty = parseFloat(document.getElementById('fQty').value);
+  const total = parseFloat(document.getElementById('fTotal').value);
+  if (!date || !qty || !total) return toast('أكمل الحقول', 'error');
+  
+  const { data, error } = await sb.from('feed_purchases').insert({
+    org_id: currentProfile.org_id, cycle_id: cycleId,
+    purchase_date: date, quantity_kg: qty, total_cost: total,
+    unit_price: total / qty,
+    supplier_id: null, feed_type: document.getElementById('fType').value.trim(),
+    recorded_by: currentUser.id
+  }).select().single();
+  if (error) return toast('خطأ: ' + error.message, 'error');
+  await auditLog('CREATE', 'feed_purchases', data.id, qty + ' كجم');
+  closeModal(); renderDashboard(); toast('تم حفظ الشراء', 'success');
+}
+
+// ============================================================
+// Expense
+// ============================================================
+async function openExpenseModal(cycleId=null) {
+  const { data: cycles } = await sb.from('cycles').select('*').eq('status', 'active').is('deleted_at', null);
+  if (!cycles?.length) return toast('لا دورات نشطة', 'warning');
+  showModal('مصروف', `
+    <div class="form-group"><label class="form-label">الدورة *</label>
+      <select class="form-select" id="eCycle">${cycles.map(c=>`<option value="${c.id}" ${c.id===cycleId?'selected':''}>${c.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label class="form-label">التاريخ *</label><input type="date" class="form-input" id="eDate" value="${today()}"></div>
+    <div class="form-group"><label class="form-label">الفئة *</label>
+      <select class="form-select" id="eCategory">
+        <option value="labor">عمالة</option><option value="electricity">كهرباء</option>
+        <option value="gas">غاز/تدفئة</option><option value="medicine">أدوية/تحصين</option>
+        <option value="litter">نشارة/فرشة</option><option value="transport">نقل</option>
+        <option value="maintenance">صيانة</option><option value="other">أخرى</option>
+      </select>
+    </div>
+    <div class="form-group"><label class="form-label">المبلغ (ج.م) *</label><input type="number" step="0.01" class="form-input" id="eAmount" placeholder="500"></div>
+    <div class="form-group"><label class="form-label">وصف</label><input type="text" class="form-input" id="eDesc"></div>
+  `, `<button class="btn btn-primary" onclick="saveExpense()">حفظ</button>`);
+}
+
+async function saveExpense() {
+  const cycleId = document.getElementById('eCycle').value;
+  const date = document.getElementById('eDate').value;
+  const category = document.getElementById('eCategory').value;
+  const amount = parseFloat(document.getElementById('eAmount').value);
+  if (!date || !amount) return toast('أكمل الحقول', 'error');
+  
+  const { data, error } = await sb.from('expenses').insert({
+    org_id: currentProfile.org_id, cycle_id: cycleId,
+    expense_date: date, category, amount,
+    description: document.getElementById('eDesc').value.trim(),
+    recorded_by: currentUser.id
+  }).select().single();
+  if (error) return toast('خطأ: ' + error.message, 'error');
+  await auditLog('CREATE', 'expenses', data.id, amount + ' ج.م');
+  closeModal(); toast('تم حفظ المصروف', 'success');
+}
+
+// ============================================================
+// Sale
+// ============================================================
+async function openSaleModal(cycleId=null) {
+  const { data: cycles } = await sb.from('cycles').select('*').in('status', ['active','ended']).is('deleted_at', null);
+  if (!cycles?.length) return toast('لا توجد دورات', 'warning');
+  showModal('بيع', `
+    <div class="form-group"><label class="form-label">الدورة *</label>
+      <select class="form-select" id="sCycle">${cycles.map(c=>`<option value="${c.id}" ${c.id===cycleId?'selected':''}>${c.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label class="form-label">التاريخ *</label><input type="date" class="form-input" id="sDate" value="${today()}"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">عدد الطيور *</label><input type="number" class="form-input" id="sBirds" placeholder="100"></div>
+      <div class="form-group"><label class="form-label">إجمالي الوزن (كجم)</label><input type="number" step="0.1" class="form-input" id="sWeight" placeholder="250"></div>
+    </div>
+    <div class="form-group"><label class="form-label">سعر الكيلو (ج.م)</label><input type="number" step="0.01" class="form-input" id="sPricePerKg"></div>
+    <div class="form-group"><label class="form-label">أو الإجمالي (ج.م) *</label><input type="number" step="0.01" class="form-input" id="sTotal"></div>
+    <div class="form-group"><label class="form-label">المشتري</label><input type="text" class="form-input" id="sBuyer"></div>
+  `, `<button class="btn btn-primary" onclick="saveSale()">حفظ</button>`);
+}
+
+async function saveSale() {
+  const cycleId = document.getElementById('sCycle').value;
+  const date = document.getElementById('sDate').value;
+  const birds = parseInt(document.getElementById('sBirds').value);
+  const weight = parseFloat(document.getElementById('sWeight').value) || null;
+  const pricePerKg = parseFloat(document.getElementById('sPricePerKg').value) || null;
+  let total = parseFloat(document.getElementById('sTotal').value) || 0;
+  if (!date || !birds) return toast('أكمل الحقول', 'error');
+  if (total === 0 && weight && pricePerKg) total = weight * pricePerKg;
+  if (total === 0) return toast('أدخل الإجمالي أو السعر والوزن', 'error');
+  
+  const [l, p, e, s] = await Promise.all([
+    sb.from('daily_logs').select('*').eq('cycle_id', cycleId).is('deleted_at', null),
+    sb.from('feed_purchases').select('*').eq('cycle_id', cycleId).is('deleted_at', null),
+    sb.from('expenses').select('*').eq('cycle_id', cycleId).is('deleted_at', null),
+    sb.from('sales').select('*').eq('cycle_id', cycleId).is('deleted_at', null)
+  ]);
+  const { data: c } = await sb.from('cycles').select('*').eq('id', cycleId).single();
+  const stats = computeCycleStats(c, l.data, p.data, e.data, s.data);
+  if (birds > stats.currentBirds) return toast('عدد الطيور أكبر من المتبقي', 'error');
+  
+  const { data, error } = await sb.from('sales').insert({
+    org_id: currentProfile.org_id, cycle_id: cycleId, sale_date: date,
+    birds_count: birds, total_weight_kg: weight, price_per_kg: pricePerKg,
+    total_revenue: total, buyer_name: document.getElementById('sBuyer').value.trim(),
+    recorded_by: currentUser.id
+  }).select().single();
+  if (error) return toast('خطأ: ' + error.message, 'error');
+  await auditLog('CREATE', 'sales', data.id, birds + ' طيور');
+  
+  // Log as culling to reduce bird count
+  await sb.from('daily_logs').upsert({
+    org_id: currentProfile.org_id, cycle_id: cycleId, log_date: date,
+    mortality: 0, culling: birds, feed_consumed_kg: 0,
+    notes: 'بيع', recorded_by: currentUser.id
+  }, { onConflict: 'cycle_id,log_date' });
+  
+  closeModal(); renderDashboard(); toast('تم حفظ البيع', 'success');
+}
+
+// ============================================================
+// Vaccinations (New Module)
+// ============================================================
+function switchVaccTab(tab, btn) {
+  currentVaccTab = tab;
+  document.querySelectorAll('#page-vaccinations .tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderVaccinations();
+}
+
+async function renderVaccinations() {
+  const container = document.getElementById('vaccContent');
+  
+  if (currentVaccTab === 'records') {
+    const { data: records } = await sb.from('vaccination_records')
+      .select('*, cycles(name), vaccine_products(name)')
+      .is('deleted_at', null)
+      .order('application_date', { ascending: false });
+    
+    if (!records?.length) {
+      container.innerHTML = `<div class="empty-state">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 2v2.07c-.7.11-1.36.34-1.97.66L7.66 3.36 6.24 4.78l1.37 1.37c-.45.6-.8 1.28-1.03 2H5v2h1.95c-.06.41-.1.83-.1 1.26 0 .43.04.85.1 1.26H5v2h1.95c.46 1.52 1.35 2.83 2.54 3.8l-1.37 1.37 1.42 1.42 1.37-1.37c.61.32 1.27.55 1.97.66V22h2v-2.07c.7-.11 1.36-.34 1.97-.66l1.37 1.37 1.42-1.42-1.37-1.37c.45-.6.8-1.28 1.03-2H19v-2h-1.95c.06-.41.1-.83.1-1.26 0-.43-.04-.85-.1-1.26H19V9h-1.95c-.46-1.52-1.35-2.83-2.54-3.8l1.37-1.37-1.42-1.42-1.37 1.37c-.61-.32-1.27-.55-1.97-.66V2h-2z"/></svg>
+        <h3>لا توجد تطعيمات مسجلة</h3><p>ابدأ بتسجيل أول تطعيم</p></div>`;
+      return;
+    }
+    
+    container.innerHTML = records.map(r => `
+      <div class="list-item">
+        <div class="list-item-header">
+          <div>
+            <div class="list-item-title">${r.vaccine_name}</div>
+            <div class="list-item-sub">${r.cycles?.name || '—'} · ${r.application_date}</div>
+          </div>
+          <span class="badge ${r.status==='done'?'badge-success':r.status==='delayed'?'badge-warning':'badge-info'}">${r.status==='done'?'تم':r.status==='delayed'?'متأخر':'مجدول'}</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; margin-top:6px; font-size:12px; flex-wrap:wrap; gap:8px;">
+          ${r.batch_number ? `<span>التشغيلة: <strong>${r.batch_number}</strong></span>` : ''}
+          ${r.birds_treated ? `<span>الطيور: <strong>${formatNum(r.birds_treated)}</strong></span>` : ''}
+          ${r.actual_age_days ? `<span>العمر: <strong>${r.actual_age_days} يوم</strong></span>` : ''}
+          ${r.performed_by_name ? `<span>بواسطة: <strong>${r.performed_by_name}</strong></span>` : ''}
+        </div>
+        ${r.notes ? `<div style="margin-top:6px; font-size:12px; color:var(--muted);">📝 ${r.notes}</div>` : ''}
+      </div>
+    `).join('');
+  } else {
+    const { data: products } = await sb.from('vaccine_products').select('*').is('deleted_at', null).eq('is_active', true);
+    if (!products?.length) {
+      container.innerHTML = `<div class="empty-state"><p>لا توجد لقاحات مسجلة</p></div>`;
+      return;
+    }
+    container.innerHTML = products.map(p => `
+      <div class="list-item">
+        <div class="list-item-header">
+          <div>
+            <div class="list-item-title">${p.name}</div>
+            <div class="list-item-sub">ضد: ${p.disease} ${p.manufacturer ? '· ' + p.manufacturer : ''}</div>
+          </div>
+          <span class="badge badge-info">${p.application_route || '—'}</span>
+        </div>
+        ${p.dosage_per_bird ? `<div style="font-size:12px; margin-top:4px;">الجرعة: ${p.dosage_per_bird}</div>` : ''}
+        ${p.target_age_days ? `<div style="font-size:12px;">العمر المستهدف: ${p.target_age_days} يوم</div>` : ''}
+      </div>
+    `).join('');
+  }
+}
+
+async function openVaccineProductModal() {
+  showModal('إضافة لقاح جديد', `
+    <div class="form-group"><label class="form-label">اسم اللقاح *</label><input type="text" class="form-input" id="vpName" placeholder="نيوكاسل"></div>
+    <div class="form-group"><label class="form-label">المرض المستهدف *</label><input type="text" class="form-input" id="vpDisease" placeholder="نيوكاسل"></div>
+    <div class="form-group"><label class="form-label">الشركة المصنعة</label><input type="text" class="form-input" id="vpManufacturer"></div>
+    <div class="form-group"><label class="form-label">طريقة التطبيق</label>
+      <select class="form-select" id="vpRoute">
+        <option value="eye_drop">تقطير عين</option>
+        <option value="spray">رش</option>
+        <option value="drinking">مياه الشرب</option>
+        <option value="injection">حقن</option>
+        <option value="scarification">خدش الجناح</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">الجرعة لكل طائر</label><input type="text" class="form-input" id="vpDose" placeholder="0.1 مل"></div>
+      <div class="form-group"><label class="form-label">العمر المستهدف (يوم)</label><input type="number" class="form-input" id="vpAge"></div>
+    </div>
+  `, `<button class="btn btn-primary" onclick="saveVaccineProduct()">حفظ</button>`);
+}
+
+async function saveVaccineProduct() {
+  const name = document.getElementById('vpName').value.trim();
+  const disease = document.getElementById('vpDisease').value.trim();
+  if (!name || !disease) return toast('أكمل الحقول المطلوبة', 'error');
+  
+  await sb.from('vaccine_products').insert({
+    org_id: currentProfile.org_id, name, disease,
+    manufacturer: document.getElementById('vpManufacturer').value.trim(),
+    application_route: document.getElementById('vpRoute').value,
+    dosage_per_bird: document.getElementById('vpDose').value.trim(),
+    target_age_days: parseInt(document.getElementById('vpAge').value) || null
+  });
+  await auditLog('CREATE', 'vaccine_products', 'new', name);
+  closeModal(); renderVaccinations(); toast('تم حفظ اللقاح', 'success');
+}
+
+async function openVaccineModal(cycleId=null) {
+  const { data: cycles } = await sb.from('cycles').select('*').in('status', ['active','ended']).is('deleted_at', null);
+  if (!cycles?.length) return toast('لا توجد دورات', 'warning');
+  
+  const { data: products } = await sb.from('vaccine_products').select('*').is('deleted_at', null).eq('is_active', true);
+  
+  showModal('تسجيل تطعيم', `
+    <div class="form-group"><label class="form-label">الدورة *</label>
+      <select class="form-select" id="vCycle">${cycles.map(c=>`<option value="${c.id}" ${c.id===cycleId?'selected':''}>${c.name}</option>`).join('')}</select>
+    </div>
+    <div class="form-group"><label class="form-label">اللقاح *</label>
+      <select class="form-select" id="vProduct">
+        ${(products||[]).map(p => `<option value="${p.id}" data-name="${p.name}">${p.name} (${p.disease})</option>`).join('')}
+        <option value="__other__">— لقاح آخر (غير مسجل) —</option>
+      </select>
+    </div>
+    <div class="form-group hidden" id="vOtherGroup"><label class="form-label">اسم اللقاح *</label><input type="text" class="form-input" id="vOtherName"></div>
+    <div class="form-group"><label class="form-label">تاريخ التطعيم *</label><input type="date" class="form-input" id="vDate" value="${today()}"></div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">رقم التشغيلة</label><input type="text" class="form-input" id="vBatch"></div>
+      <div class="form-group"><label class="form-label">العمر الفعلي (يوم)</label><input type="number" class="form-input" id="vAge"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">عدد الطيور المعالجة</label><input type="number" class="form-input" id="vBirds"></div>
+      <div class="form-group"><label class="form-label">الطريقة</label>
+        <select class="form-select" id="vRoute">
+          <option value="eye_drop">تقطير عين</option>
+          <option value="spray">رش</option>
+          <option value="drinking">مياه الشرب</option>
+          <option value="injection">حقن</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">اسم المنفّذ</label><input type="text" class="form-input" id="vPerformer" value="${currentProfile?.full_name || ''}"></div>
+    <div class="form-group"><label class="form-label">الحالة</label>
+      <select class="form-select" id="vStatus">
+        <option value="done">تم التنفيذ</option>
+        <option value="scheduled">مجدول</option>
+        <option value="delayed">متأخر</option>
+        <option value="skipped">تم التخطي</option>
+      </select>
+    </div>
+    <div class="form-group"><label class="form-label">ملاحظات / أعراض جانبية</label><textarea class="form-textarea" id="vNotes"></textarea></div>
+  `, `<button class="btn btn-primary" onclick="saveVaccine()">حفظ</button>`);
+  
+  // Show/hide other name field
+  document.getElementById('vProduct').addEventListener('change', (e) => {
+    document.getElementById('vOtherGroup').classList.toggle('hidden', e.target.value !== '__other__');
+  });
+}
+
+async function saveVaccine() {
+  const cycleId = document.getElementById('vCycle').value;
+  const productId = document.getElementById('vProduct').value;
+  const date = document.getElementById('vDate').value;
+  
+  let vaccineName;
+  let finalProductId = null;
+  if (productId === '__other__') {
+    vaccineName = document.getElementById('vOtherName').value.trim();
+    if (!vaccineName) return toast('أدخل اسم اللقاح', 'error');
+  } else {
+    const opt = document.getElementById('vProduct').selectedOptions[0];
+    vaccineName = opt.dataset.name;
+    finalProductId = productId;
+  }
+  
+  if (!date) return toast('أدخل التاريخ', 'error');
+  
+  const { data, error } = await sb.from('vaccination_records').insert({
+    org_id: currentProfile.org_id, cycle_id: cycleId,
+    vaccine_product_id: finalProductId, vaccine_name: vaccineName,
+    batch_number: document.getElementById('vBatch').value.trim(),
+    application_date: date,
+    actual_age_days: parseInt(document.getElementById('vAge').value) || null,
+    birds_treated: parseInt(document.getElementById('vBirds').value) || null,
+    route: document.getElementById('vRoute').value,
+    performed_by: currentUser.id,
+    performed_by_name: document.getElementById('vPerformer').value.trim(),
+    status: document.getElementById('vStatus').value,
+    notes: document.getElementById('vNotes').value.trim()
+  }).select().single();
+  
+  if (error) return toast('خطأ: ' + error.message, 'error');
+  await auditLog('CREATE', 'vaccination_records', data.id, vaccineName);
+  closeModal(); renderVaccinations(); toast('تم تسجيل التطعيم', 'success');
+}
+
+// ============================================================
+// Reports
+// ============================================================
+function switchReportTab(tab, btn) {
+  currentReportTab = tab;
+  document.querySelectorAll('#page-reports .tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  renderReports();
+}
+
+async function renderReports() {
+  const container = document.getElementById('reportsContent');
+  
+  if (currentReportTab === 'summary') {
+    const { data: endedCycles } = await sb.from('cycles').select('*').eq('status', 'ended').is('deleted_at', null).order('end_date', {ascending:false});
+    if (!endedCycles?.length) {
+      container.innerHTML = `<div class="empty-state"><p>لا توجد دورات منتهية</p></div>`;
+      return;
+    }
+    if (!canSeeFinancials()) {
+      container.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">🔒 التقارير المالية متاحة للمالك والمحاسب فقط</div>`;
+      return;
+    }
+    container.innerHTML = '';
+    for (const c of endedCycles) {
+      const [l, p, e, s] = await Promise.all([
+        sb.from('daily_logs').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('feed_purchases').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('expenses').select('*').eq('cycle_id', c.id).is('deleted_at', null),
+        sb.from('sales').select('*').eq('cycle_id', c.id).is('deleted_at', null)
+      ]);
+      const stats = computeCycleStats(c, l.data, p.data, e.data, s.data);
+      const { data: h } = await sb.from('houses').select('name, farms(name)').eq('id', c.house_id).single();
+      container.innerHTML += `
+        <div class="card">
+          <div class="card-title">
+            <span>${h?.farms?.name} - ${h?.name}</span>
+            <span class="badge ${stats.financialStatus==='final'?'badge-success':'badge-warning'}">${stats.financialStatus==='final'?'نهائي':'مبدئي'}</span>
+          </div>
+          <div class="info-row"><span class="label">الدورة</span><span class="value">${c.name}</span></div>
+          <div class="info-row"><span class="label">الفترة</span><span class="value">${c.start_date} → ${c.end_date}</span></div>
+          <div class="info-row"><span class="label">العدد الابتدائي</span><span class="value">${formatNum(c.initial_count)}</span></div>
+          <div class="info-row"><span class="label">النفوق + الاستبعاد</span><span class="value">${formatNum(stats.totalMortality+stats.totalCulling)} (${formatNum(stats.mortalityRate)}%)</span></div>
+          <div class="info-row"><span class="label">تكلفة الكتاكيت</span><span class="value">${formatMoney(stats.chickCost)}</span></div>
+          <div class="info-row"><span class="label">تكلفة العلف</span><span class="value">${formatMoney(stats.feedCost)}</span></div>
+          <div class="info-row"><span class="label">مصروفات أخرى</span><span class="value">${formatMoney(stats.otherExpenses)}</span></div>
+          <div class="info-row"><span class="label">إجمالي التكلفة</span><span class="value"><strong>${formatMoney(stats.totalCost)}</strong></span></div>
+          <div class="info-row"><span class="label">الإيرادات</span><span class="value">${formatMoney(stats.revenue)}</span></div>
+          <div class="info-row" style="background:#f0fdf4; padding:10px; border-radius:8px; margin-top:8px;">
+            <span class="label"><strong>الربح</strong></span>
+            <span class="value" style="color:${stats.profit>=0?'var(--primary)':'var(--danger)'}; font-size:16px;">${formatMoney(stats.profit)}</span>
+          </div>
+          <div class="info-row"><span class="label">FCR</span><span class="value">${stats.fcr?formatNum(stats.fcr):'—'}</span></div>
+        </div>`;
+    }
+  } else if (currentReportTab === 'compare') {
+    // CYC-6: Compare 2 cycles
+    const { data: cycles } = await sb.from('cycles').select('*').is('deleted_at', null).order('start_date', {ascending:false}).limit(10);
+    if (!cycles || cycles.length < 2) {
+      container.innerHTML = `<div class="empty-state"><p>تحتاج دورتين على الأقل للمقارنة (CYC-6)</p></div>`;
+      return;
+    }
+    container.innerHTML = `
+      <div class="card">
+        <div class="card-title">اختر دورتين للمقارنة</div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">الدورة الأولى</label>
+            <select class="form-select" id="cmp1">${cycles.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select>
+          </div>
+          <div class="form-group"><label class="form-label">الدورة الثانية</label>
+            <select class="form-select" id="cmp2">${cycles.slice(1).map(c => `<option value="${c.id}">${c.name}</option>`).join('')}</select>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="compareCycles()">قارن</button>
+      </div>
+      <div id="compareResult"></div>`;
+  } else if (currentReportTab === 'feed') {
+    const { data: purchases } = await sb.from('feed_purchases').select('*').is('deleted_at', null).order('purchase_date', {ascending:false});
+    if (!purchases?.length) {
+      container.innerHTML = `<div class="empty-state"><p>لا مشتريات علف</p></div>`;
+      return;
+    }
+    const totalQty = purchases.reduce((s,p) => s + p.quantity_kg, 0);
+    const totalCost = purchases.reduce((s,p) => s + p.total_cost, 0);
+    container.innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">إجمالي المشتريات</div><div class="stat-value">${formatNum(totalQty)} كجم</div></div>
+        <div class="stat-card warning"><div class="stat-label">إجمالي التكلفة</div><div class="stat-value">${formatMoney(totalCost)}</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">سجل المشتريات</div>
+        ${purchases.map(p => `
+          <div class="info-row">
+            <span class="label">${p.purchase_date}<br><small style="color:var(--muted);">${p.feed_type||''}</small></span>
+            <span class="value">${formatNum(p.quantity_kg)} كجم · ${formatMoney(p.total_cost)}</span>
+          </div>`).join('')}
+      </div>`;
+  } else if (currentReportTab === 'export') {
+    container.innerHTML = `
+      <div class="card">
+        <div class="card-title">تصدير البيانات</div>
+        <button class="btn btn-primary btn-sm" onclick="exportCyclesCSV()" style="margin-bottom:8px;">📊 تصدير الدورات (CSV)</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportLogsCSV()" style="margin-bottom:8px;">📊 تصدير التسجيلات اليومية (CSV)</button>
+        <button class="btn btn-secondary btn-sm" onclick="exportVaccinationsCSV()">📊 تصدير التطعيمات (CSV)</button>
+      </div>`;
+  }
+}
+
+async function compareCycles() {
+  const id1 = document.getElementById('cmp1').value;
+  const id2 = document.getElementById('cmp2').value;
+  if (id1 === id2) return toast('اختر دورتين مختلفتين', 'error');
+  
+  const [c1, c2] = await Promise.all([
+    sb.from('cycles').select('*').eq('id', id1).single(),
+    sb.from('cycles').select('*').eq('id', id2).single()
+  ]);
+  
+  const getData = async (c) => {
+    const [l, p, e, s] = await Promise.all([
+      sb.from('daily_logs').select('*').eq('cycle_id', c.data.id).is('deleted_at', null),
+      sb.from('feed_purchases').select('*').eq('cycle_id', c.data.id).is('deleted_at', null),
+      sb.from('expenses').select('*').eq('cycle_id', c.data.id).is('deleted_at', null),
+      sb.from('sales').select('*').eq('cycle_id', c.data.id).is('deleted_at', null)
+    ]);
+    return computeCycleStats(c.data, l.data, p.data, e.data, s.data);
+  };
+  
+  const s1 = await getData(c1);
+  const s2 = await getData(c2);
+  
+  const diff = (v1, v2, unit='', higher=true) => {
+    const d = v1 - v2;
+    const color = higher ? (d > 0 ? 'var(--primary)' : d < 0 ? 'var(--danger)' : 'var(--muted)') : (d < 0 ? 'var(--primary)' : d > 0 ? 'var(--danger)' : 'var(--muted)');
+    return `<span style="color:${color}; font-size:12px;">${d > 0 ? '+' : ''}${formatNum(d)}${unit}</span>`;
+  };
+  
+  document.getElementById('compareResult').innerHTML = `
+    <div class="card" style="margin-top:12px;">
+      <div class="card-title">نتيجة المقارنة (CYC-6)</div>
+      <div class="scroll-x">
+        <table class="data-table">
+          <thead><tr><th>المؤشر</th><th>${c1.data.name}</th><th>${c2.data.name}</th><th>الفرق</th></tr></thead>
+          <tbody>
+            <tr><td>العمر (يوم)</td><td>${daysBetween(c1.data.start_date, c1.data.end_date||today())}</td><td>${daysBetween(c2.data.start_date, c2.data.end_date||today())}</td><td>—</td></tr>
+            <tr><td>العدد الابتدائي</td><td>${formatNum(c1.data.initial_count)}</td><td>${formatNum(c2.data.initial_count)}</td><td>—</td></tr>
+            <tr><td>نسبة النفوق</td><td>${formatNum(s1.mortalityRate)}%</td><td>${formatNum(s2.mortalityRate)}%</td><td>${diff(s1.mortalityRate, s2.mortalityRate, '%', false)}</td></tr>
+            <tr><td>FCR</td><td>${s1.fcr?formatNum(s1.fcr):'—'}</td><td>${s2.fcr?formatNum(s2.fcr):'—'}</td><td>${s1.fcr&&s2.fcr?diff(s1.fcr, s2.fcr, '', false):'—'}</td></tr>
+            <tr><td>آخر وزن (جم)</td><td>${formatNum(s1.lastWeight)}</td><td>${formatNum(s2.lastWeight)}</td><td>${diff(s1.lastWeight, s2.lastWeight, ' جم')}</td></tr>
+            ${canSeeFinancials() ? `
+              <tr><td>إجمالي التكلفة</td><td>${formatMoney(s1.totalCost)}</td><td>${formatMoney(s2.totalCost)}</td><td>${diff(s1.totalCost, s2.totalCost, ' ج.م', false)}</td></tr>
+              <tr><td>الإيرادات</td><td>${formatMoney(s1.revenue)}</td><td>${formatMoney(s2.revenue)}</td><td>${diff(s1.revenue, s2.revenue, ' ج.م')}</td></tr>
+              <tr style="background:#f0fdf4;"><td><strong>الربح</strong></td><td><strong>${formatMoney(s1.profit)}</strong></td><td><strong>${formatMoney(s2.profit)}</strong></td><td><strong>${diff(s1.profit, s2.profit, ' ج.م')}</strong></td></tr>
+            ` : ''}
+          </tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+async function exportCyclesCSV() {
+  const { data } = await sb.from('cycles').select('*').is('deleted_at', null);
+  if (!data?.length) return toast('لا توجد دورات', 'error');
+  let csv = 'الدورة,تاريخ البدء,تاريخ الانتهاء,العدد,الحالة,الحالة المالية\n';
+  data.forEach(c => { csv += `"${c.name}","${c.start_date}","${c.end_date||''}",${c.initial_count},"${c.status}","${c.financial_status}"\n`; });
+  downloadCSV(csv, 'anbar-cycles');
+}
+
+async function exportLogsCSV() {
+  const { data } = await sb.from('daily_logs').select('*').is('deleted_at', null).order('log_date', {ascending:false});
+  if (!data?.length) return toast('لا توجد تسجيلات', 'error');
+  let csv = 'الدورة,التاريخ,نفوق,استبعاد,علف (كجم),مياه (لتر),حرارة,رطوبة,وزن عينة (جم),ملاحظات\n';
+  data.forEach(l => { csv += `"${l.cycle_id}","${l.log_date}",${l.mortality},${l.culling},${l.feed_consumed_kg},${l.water_consumed_l||0},${l.temperature_c||''},${l.humidity_pct||''},${l.sample_weight_g||''},"${l.notes||''}"\n`; });
+  downloadCSV(csv, 'anbar-logs');
+}
+
+async function exportVaccinationsCSV() {
+  const { data } = await sb.from('vaccination_records').select('*').is('deleted_at', null).order('application_date', {ascending:false});
+  if (!data?.length) return toast('لا توجد تطعيمات', 'error');
+  let csv = 'الدورة,اللقاح,التاريخ,التشغيلة,العمر,الطيور,الطريقة,المنفذ,الحالة,ملاحظات\n';
+  data.forEach(r => { csv += `"${r.cycle_id}","${r.vaccine_name}","${r.application_date}","${r.batch_number||''}",${r.actual_age_days||''},${r.birds_treated||''},"${r.route||''}","${r.performed_by_name||''}","${r.status}","${r.notes||''}"\n`; });
+  downloadCSV(csv, 'anbar-vaccinations');
+}
+
+function downloadCSV(csv, filename) {
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = `${filename}-${today()}.csv`; a.click();
+  URL.revokeObjectURL(url);
+  toast('تم التصدير', 'success');
+}
+
+// ============================================================
+// Audit Log
+// ============================================================
+async function renderAudit() {
+  const { data: logs } = await sb.from('audit_logs').select('*').order('created_at', {ascending:false}).limit(50);
+  const container = document.getElementById('auditLogList');
+  if (!logs?.length) {
+    container.innerHTML = `<div class="empty-state"><p>لا توجد عمليات مسجلة</p></div>`;
+    return;
+  }
+  container.innerHTML = logs.map(l => `
+    <div class="info-row">
+      <span class="label">
+        <strong style="color:${l.action==='CREATE'?'var(--primary)':l.action==='DELETE'?'var(--danger)':'var(--info)'}">${l.action}</strong> · ${l.table_name}
+        <br><small>${new Date(l.created_at).toLocaleString('ar-EG')}</small>
+      </span>
+      <span class="value" style="font-size:11px;">${l.details || ''}</span>
+    </div>`).join('');
+}
+
+async function auditLog(action, table, recordId, details='') {
+  try {
+    await sb.from('audit_logs').insert({
+      org_id: currentProfile.org_id, user_id: currentUser.id,
+      action, table_name: table, record_id: recordId, details
+    });
+  } catch(e) { console.warn('Audit log failed:', e); }
+}
+
+// ============================================================
+// Settings
+// ============================================================
+async function updateSubscription() {
+  const plan = document.getElementById('subPlan').value;
+  const expiry = document.getElementById('subExpiry').value;
+  const payload = { plan, plan_expires_at: expiry ? new Date(expiry).toISOString() : null };
+  
+  const { error } = await sb.from('organizations').update(payload).eq('id', currentOrg.id);
+  if (error) return toast('خطأ في التحديث', 'error');
+  
+  currentOrg.plan = plan;
+  currentOrg.plan_expires_at = payload.plan_expires_at;
+  document.getElementById('set-plan').textContent = plan;
+  toast('تم تحديث الاشتراك بنجاح', 'success');
+}
+
+async function saveSettings() {
+  const threshold = parseFloat(document.getElementById('lowStockThreshold').value) || 100;
+  const newSettings = { ...(currentOrg.settings || {}), lowStockThreshold: threshold };
+  await sb.from('organizations').update({ settings: newSettings }).eq('id', currentOrg.id);
+  currentOrg.settings = newSettings;
+  toast('تم الحفظ', 'success');
+}
+
+// ============================================================
+// Modal
+// ============================================================
+function showModal(title, content, footer='') {
+  document.getElementById('modalContainer').innerHTML = `
+    <div class="modal-overlay active" onclick="if(event.target===this)closeModal()">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title">${title}</div>
+          <button class="modal-close" onclick="closeModal()">×</button>
+        </div>
+        <div>${content}</div>
+        ${footer ? `<div style="margin-top:14px;">${footer}</div>` : ''}
+      </div>
+    </div>`;
+}
+function closeModal() { document.getElementById('modalContainer').innerHTML = ''; }
+
+// ============================================================
+// Init
+// ============================================================
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) { currentUser = session.user; loadProfile(); }
+})();
+</script>
+</body>
+</html>
